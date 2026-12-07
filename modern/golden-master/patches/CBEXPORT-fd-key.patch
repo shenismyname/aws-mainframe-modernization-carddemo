@@ -1,0 +1,23 @@
+--- a/cbl/CBEXPORT.cbl	2026-12-07 12:04:26.404708396 +0000
++++ b/cbl/CBEXPORT.cbl	2026-12-07 12:04:26.423708354 +0000
+@@ -65,7 +65,7 @@
+            SELECT EXPORT-OUTPUT ASSIGN TO EXPFILE
+                ORGANIZATION IS INDEXED
+                ACCESS MODE IS SEQUENTIAL
+-               RECORD KEY IS EXPORT-SEQUENCE-NUM
++               RECORD KEY IS EXPORT-FD-SEQ-NUM
+                FILE STATUS IS WS-EXPORT-STATUS.
+ 
+        DATA DIVISION.
+@@ -89,7 +89,10 @@
+        FD  EXPORT-OUTPUT
+            RECORDING MODE IS F
+            RECORD CONTAINS 500 CHARACTERS.
+-       01  EXPORT-OUTPUT-RECORD                        PIC X(500).
++       01  EXPORT-OUTPUT-RECORD.
++           05  FILLER                PIC X(27).
++           05  EXPORT-FD-SEQ-NUM     PIC 9(9) COMP.
++           05  FILLER                PIC X(469).
+ 
+        WORKING-STORAGE SECTION.
+ 
