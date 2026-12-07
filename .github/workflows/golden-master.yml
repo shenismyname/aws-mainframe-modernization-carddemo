@@ -1,0 +1,36 @@
+name: COBOL golden master
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "app/cbl/**"
+      - "app/cpy/**"
+      - "app/cpy-bms/**"
+      - "app/data/**"
+      - "modern/golden-master/**"
+      - ".github/workflows/golden-master.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  batch:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GnuCOBOL 3.1.2 (BDB indexed files)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gnucobol3
+          cobc --version | head -1
+      - name: Run batch jobs and compare with expected/
+        run: modern/golden-master/run.sh --check
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-master-out
+          path: modern/golden-master/work/out
