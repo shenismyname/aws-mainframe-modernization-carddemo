@@ -110,6 +110,11 @@ public class DailyTransactionPostingBatchService {
                 continue;
             }
 
+            if (transactionRepository.existsById(tx.getTranId())) {
+                rejects.add(new RejectedTransaction(tx, 104, "DUPLICATE TRANSACTION ID"));
+                continue;
+            }
+
             // 2700-UPDATE-TCATBAL
             TransactionCategoryBalanceId tcatId =
                     new TransactionCategoryBalanceId(acctId, tx.getTypeCd(), tx.getCatCd());
