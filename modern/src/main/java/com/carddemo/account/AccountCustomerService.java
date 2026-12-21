@@ -288,6 +288,18 @@ public class AccountCustomerService {
                 return MSG_INVALID_PRI_HOLDER;
             }
         }
+        if (req.firstName() != null && req.firstName().trim().isEmpty()) {
+            return "First Name must not be blank.";
+        }
+        if (req.lastName() != null && req.lastName().trim().isEmpty()) {
+            return "Last Name must not be blank.";
+        }
+        if (req.addrLine1() != null && req.addrLine1().trim().isEmpty()) {
+            return "Address Line 1 must not be blank.";
+        }
+        if (req.addrZip() != null && req.addrZip().trim().isEmpty()) {
+            return "ZIP Code must not be blank.";
+        }
         return null;
     }
 
@@ -298,8 +310,9 @@ public class AccountCustomerService {
 
     private CardDemoDateEdits.EditResult parseAndEditIsoDate(String fieldName, String isoDate) {
         String s = isoDate == null ? "" : isoDate.trim();
-        String[] parts = s.split("-");
-        if (parts.length != 3) {
+        String[] parts = s.split("-", -1);
+        if (s.length() != 10 || parts.length != 3
+                || parts[0].length() != 4 || parts[1].length() != 2 || parts[2].length() != 2) {
             return CardDemoDateEdits.EditResult.error(fieldName + " must be in YYYY-MM-DD format.");
         }
         return CardDemoDateEdits.editDateCcyymmdd(fieldName, parts[0], parts[1], parts[2]);
