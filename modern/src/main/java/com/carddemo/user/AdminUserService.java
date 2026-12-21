@@ -3,10 +3,12 @@ package com.carddemo.user;
 import com.carddemo.domain.UserSecurity;
 import com.carddemo.repository.UserSecurityRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -64,18 +66,16 @@ public class AdminUserService {
     @Transactional(readOnly = true)
     public UserListPage listUsers(String startUserId, int pageNumber) {
         int page = Math.max(1, pageNumber);
-        // Fetch PAGE_SIZE + 1 to detect whether a next page exists (matching COUSR00C lookahead READNEXT)
-        PageRequest pageable = PageRequest.of(page - 1, PAGE_SIZE + 1);
-        List<UserSecurity> rows = (startUserId == null || startUserId.isBlank())
+        PageRequest pageable = PageRequest.of(page - 1, PAGE_SIZE);
+        Slice<UserSecurity> slice = (startUserId == null || startUserId.isBlank())
                 ? userSecurityRepository.findAllByOrderByUserIdAsc(pageable)
-                : userSecurityRepository.findByUserIdGreaterThanEqualOrderByUserIdAsc(startUserId.trim(), pageable);
+                : userSecurityRepository.findByUserIdGreaterThanEqualOrderByUserIdAsc(
+                        startUserId.trim().toUpperCase(Locale.ROOT), pageable);
 
-        boolean hasNext = rows.size() > PAGE_SIZE;
-        List<UserSummary> pageItems = rows.stream()
-                .limit(PAGE_SIZE)
+        List<UserSummary> pageItems = slice.getContent().stream()
                 .map(UserSummary::from)
                 .toList();
-        return new UserListPage(page, hasNext, page > 1, pageItems);
+        return new UserListPage(page, slice.hasNext(), page > 1, pageItems);
     }
 
     @Transactional(readOnly = true)
@@ -83,7 +83,7 @@ public class AdminUserService {
         if (isBlank(userId)) {
             return Optional.empty();
         }
-        return userSecurityRepository.findById(userId.trim()).map(UserSummary::from);
+        return userSecurityRepository.findById(userId.trim().toUpperCase(Locale.ROOT)).map(UserSummary::from);
     }
 
     @Transactional
@@ -93,17 +93,19 @@ public class AdminUserService {
         if (validationError != null) {
             return UserMutationResult.error(400, validationError);
         }
-        String normalizedId = userId.trim();
-        if (userSecurityRepository.existsById(normalizedId)) {
+        String normalizedId = userId.trim().toUpperCase(Locale.ROOT);
+        String cleanFirst = firstName.trim();
+        String cleanLast = lastName.trim();
+        String normalizedPwd = password.trim().toUpperCase(Locale.ROOT);
+        String normalizedType = userType.trim().toUpperCase(Locale.ROOT);
+
+        int inserted = userSecurityRepository.insertIfAbsent(
+                normalizedId, cleanFirst, cleanLast, normalizedPwd, normalizedType);
+        if (inserted == 0) {
             return UserMutationResult.error(409, MSG_USER_EXISTS);
         }
-        UserSecurity saved = userSecurityRepository.save(new UserSecurity(
-                normalizedId,
-                firstName.trim(),
-                lastName.trim(),
-                password.trim(),
-                userType.trim()));
-        return UserMutationResult.ok(201, "User " + normalizedId + " has been added ...", UserSummary.from(saved));
+        UserSummary summary = new UserSummary(normalizedId, cleanFirst, cleanLast, normalizedType);
+        return UserMutationResult.ok(201, "User " + normalizedId + " has been added ...", summary);
     }
 
     @Transactional
@@ -113,7 +115,7 @@ public class AdminUserService {
         if (validationError != null) {
             return UserMutationResult.error(400, validationError);
         }
-        String normalizedId = userId.trim();
+        String normalizedId = userId.trim().toUpperCase(Locale.ROOT);
         Optional<UserSecurity> existingOpt = userSecurityRepository.findById(normalizedId);
         if (existingOpt.isEmpty()) {
             return UserMutationResult.error(404, MSG_USER_NOT_FOUND);
@@ -121,8 +123,8 @@ public class AdminUserService {
         UserSecurity existing = existingOpt.get();
         String newFirst = firstName.trim();
         String newLast = lastName.trim();
-        String newPwd = password.trim();
-        String newType = userType.trim();
+        String newPwd = password.trim().toUpperCase(Locale.ROOT);
+        String newType = userType.trim().toUpperCase(Locale.ROOT);
 
         boolean modified = !newFirst.equals(existing.getFirstName())
                 || !newLast.equals(existing.getLastName())
@@ -145,7 +147,7 @@ public class AdminUserService {
         if (isBlank(userId)) {
             return UserMutationResult.error(400, MSG_USER_ID_EMPTY);
         }
-        String normalizedId = userId.trim();
+        String normalizedId = userId.trim().toUpperCase(Locale.ROOT);
         Optional<UserSecurity> existingOpt = userSecurityRepository.findById(normalizedId);
         if (existingOpt.isEmpty()) {
             return UserMutationResult.error(404, MSG_USER_NOT_FOUND);

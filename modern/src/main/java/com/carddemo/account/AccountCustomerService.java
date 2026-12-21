@@ -118,7 +118,7 @@ public class AccountCustomerService {
         if (acctId == null || acctId <= 0) {
             return UpdateResult.error(400, MSG_INVALID_ACCT_ID);
         }
-        Optional<Account> accountOpt = accountRepository.findById(acctId);
+        Optional<Account> accountOpt = accountRepository.findByIdForUpdate(acctId);
         if (accountOpt.isEmpty()) {
             return UpdateResult.error(404, MSG_ACCT_NOT_FOUND);
         }
@@ -126,7 +126,7 @@ public class AccountCustomerService {
         if (xrefs.isEmpty()) {
             return UpdateResult.error(404, MSG_CUST_NOT_FOUND);
         }
-        Optional<Customer> customerOpt = customerRepository.findById(xrefs.get(0).getCustId());
+        Optional<Customer> customerOpt = customerRepository.findByIdForUpdate(xrefs.get(0).getCustId());
         if (customerOpt.isEmpty()) {
             return UpdateResult.error(404, MSG_CUST_NOT_FOUND);
         }
@@ -288,6 +288,18 @@ public class AccountCustomerService {
                 return MSG_INVALID_PRI_HOLDER;
             }
         }
+        if (req.firstName() != null && req.firstName().trim().isEmpty()) {
+            return "First Name must not be blank.";
+        }
+        if (req.lastName() != null && req.lastName().trim().isEmpty()) {
+            return "Last Name must not be blank.";
+        }
+        if (req.addrLine1() != null && req.addrLine1().trim().isEmpty()) {
+            return "Address Line 1 must not be blank.";
+        }
+        if (req.addrZip() != null && req.addrZip().trim().isEmpty()) {
+            return "ZIP Code must not be blank.";
+        }
         return null;
     }
 
@@ -298,8 +310,9 @@ public class AccountCustomerService {
 
     private CardDemoDateEdits.EditResult parseAndEditIsoDate(String fieldName, String isoDate) {
         String s = isoDate == null ? "" : isoDate.trim();
-        String[] parts = s.split("-");
-        if (parts.length != 3) {
+        String[] parts = s.split("-", -1);
+        if (s.length() != 10 || parts.length != 3
+                || parts[0].length() != 4 || parts[1].length() != 2 || parts[2].length() != 2) {
             return CardDemoDateEdits.EditResult.error(fieldName + " must be in YYYY-MM-DD format.");
         }
         return CardDemoDateEdits.editDateCcyymmdd(fieldName, parts[0], parts[1], parts[2]);
