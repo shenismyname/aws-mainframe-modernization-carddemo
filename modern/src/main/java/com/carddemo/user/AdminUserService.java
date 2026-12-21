@@ -145,7 +145,7 @@ public class AdminUserService {
         if (isBlank(userId)) {
             return UserMutationResult.error(400, MSG_USER_ID_EMPTY);
         }
-        String normalizedId = userId.trim();
+        String normalizedId = userId.trim().toUpperCase(Locale.ROOT);
         Optional<UserSecurity> existingOpt = userSecurityRepository.findById(normalizedId);
         if (existingOpt.isEmpty()) {
             return UserMutationResult.error(404, MSG_USER_NOT_FOUND);
