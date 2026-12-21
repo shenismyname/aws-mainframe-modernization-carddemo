@@ -55,6 +55,10 @@ public class SignonService {
     }
 
     public SignonResult signon(String rawUserId, String rawPassword) {
+        return signon(rawUserId, rawPassword, "local");
+    }
+
+    public SignonResult signon(String rawUserId, String rawPassword, String clientKey) {
         if (rawUserId == null || rawUserId.trim().isEmpty()) {
             return SignonResult.failure(MSG_ENTER_USER_ID);
         }
@@ -65,24 +69,24 @@ public class SignonService {
         // COSGN00C uppercases both User ID and Password before reading USRSEC
         String normalizedUserId = rawUserId.trim().toUpperCase(Locale.ROOT);
         String normalizedPassword = rawPassword.trim().toUpperCase(Locale.ROOT);
+        String rateKey = (clientKey == null || clientKey.isBlank() ? "unknown" : clientKey.trim())
+                + ":" + normalizedUserId;
 
-        if (isRateLimited(normalizedUserId)) {
+        if (!tryAcquireAttempt(rateKey)) {
             return SignonResult.failure(MSG_TOO_MANY_ATTEMPTS);
         }
 
         Optional<UserSecurity> found = userSecurityRepository.findById(normalizedUserId);
         if (found.isEmpty()) {
-            recordFailure(normalizedUserId);
             return SignonResult.failure(MSG_USER_NOT_FOUND);
         }
 
         UserSecurity user = found.get();
         if (!normalizedPassword.equals(user.getPassword())) {
-            recordFailure(normalizedUserId);
             return SignonResult.failure(MSG_WRONG_PASSWORD);
         }
 
-        failedAttempts.remove(normalizedUserId);
+        failedAttempts.remove(rateKey);
 
         boolean isAdmin = "A".equalsIgnoreCase(user.getUserType());
         String targetProgram = isAdmin ? "COADM01C" : "COMEN01C";
@@ -96,32 +100,38 @@ public class SignonService {
         return MSG_THANK_YOU;
     }
 
-    private boolean isRateLimited(String userId) {
-        Deque<Instant> timestamps = failedAttempts.get(userId);
-        if (timestamps == null) {
-            return false;
-        }
-        Instant cutoff = Instant.now().minus(ATTEMPT_WINDOW);
-        synchronized (timestamps) {
-            while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
-                timestamps.pollFirst();
-            }
-            return timestamps.size() >= MAX_FAILED_ATTEMPTS;
-        }
-    }
-
-    private void recordFailure(String userId) {
+    private boolean tryAcquireAttempt(String rateKey) {
         Instant now = Instant.now();
         Instant cutoff = now.minus(ATTEMPT_WINDOW);
-        if (failedAttempts.size() >= MAX_TRACKED_KEYS && !failedAttempts.containsKey(userId)) {
-            failedAttempts.clear();
+        if (failedAttempts.size() >= MAX_TRACKED_KEYS && !failedAttempts.containsKey(rateKey)) {
+            pruneExpired(cutoff);
+            if (failedAttempts.size() >= MAX_TRACKED_KEYS) {
+                return false;
+            }
         }
-        Deque<Instant> timestamps = failedAttempts.computeIfAbsent(userId, k -> new ArrayDeque<>());
-        synchronized (timestamps) {
+        boolean[] allowed = {false};
+        failedAttempts.compute(rateKey, (k, existing) -> {
+            Deque<Instant> timestamps = existing == null ? new ArrayDeque<>() : existing;
             while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
                 timestamps.pollFirst();
             }
+            if (timestamps.size() >= MAX_FAILED_ATTEMPTS) {
+                allowed[0] = false;
+                return timestamps;
+            }
             timestamps.addLast(now);
-        }
+            allowed[0] = true;
+            return timestamps;
+        });
+        return allowed[0];
+    }
+
+    private void pruneExpired(Instant cutoff) {
+        failedAttempts.forEach((key, timestamps) -> failedAttempts.computeIfPresent(key, (k, deque) -> {
+            while (!deque.isEmpty() && deque.peekFirst().isBefore(cutoff)) {
+                deque.pollFirst();
+            }
+            return deque.isEmpty() ? null : deque;
+        }));
     }
 }
