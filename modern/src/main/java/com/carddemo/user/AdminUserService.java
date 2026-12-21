@@ -94,16 +94,18 @@ public class AdminUserService {
             return UserMutationResult.error(400, validationError);
         }
         String normalizedId = userId.trim().toUpperCase(Locale.ROOT);
-        if (userSecurityRepository.existsById(normalizedId)) {
+        String cleanFirst = firstName.trim();
+        String cleanLast = lastName.trim();
+        String normalizedPwd = password.trim().toUpperCase(Locale.ROOT);
+        String normalizedType = userType.trim().toUpperCase(Locale.ROOT);
+
+        int inserted = userSecurityRepository.insertIfAbsent(
+                normalizedId, cleanFirst, cleanLast, normalizedPwd, normalizedType);
+        if (inserted == 0) {
             return UserMutationResult.error(409, MSG_USER_EXISTS);
         }
-        UserSecurity saved = userSecurityRepository.save(new UserSecurity(
-                normalizedId,
-                firstName.trim(),
-                lastName.trim(),
-                password.trim().toUpperCase(Locale.ROOT),
-                userType.trim().toUpperCase(Locale.ROOT)));
-        return UserMutationResult.ok(201, "User " + normalizedId + " has been added ...", UserSummary.from(saved));
+        UserSummary summary = new UserSummary(normalizedId, cleanFirst, cleanLast, normalizedType);
+        return UserMutationResult.ok(201, "User " + normalizedId + " has been added ...", summary);
     }
 
     @Transactional
