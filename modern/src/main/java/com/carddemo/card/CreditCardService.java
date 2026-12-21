@@ -3,9 +3,11 @@ package com.carddemo.card;
 import com.carddemo.domain.Card;
 import com.carddemo.repository.CardRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -43,7 +45,6 @@ public class CreditCardService {
     public record CardView(
             String cardNum,
             Long acctId,
-            Integer cvvCd,
             String embossedName,
             String expirationDate,
             String activeStatus) {
@@ -52,7 +53,6 @@ public class CreditCardService {
             return new CardView(
                     card.getCardNum(),
                     card.getAcctId(),
-                    card.getCvvCd(),
                     card.getEmbossedName(),
                     card.getExpirationDate(),
                     card.getActiveStatus());
@@ -119,18 +119,16 @@ public class CreditCardService {
         }
 
         int page = Math.max(1, pageNumber);
-        PageRequest pageable = PageRequest.of(page - 1, PAGE_SIZE + 1);
-        List<Card> rows = acctId != null
+        PageRequest pageable = PageRequest.of(page - 1, PAGE_SIZE);
+        Slice<Card> slice = acctId != null
                 ? cardRepository.findByAcctIdOrderByCardNumAsc(acctId, pageable)
                 : cardRepository.findAllByOrderByCardNumAsc(pageable);
 
-        boolean hasNext = rows.size() > PAGE_SIZE;
-        List<CardView> items = rows.stream()
-                .limit(PAGE_SIZE)
+        List<CardView> items = slice.getContent().stream()
                 .map(CardView::from)
                 .toList();
         String msg = items.isEmpty() ? MSG_NO_RECORDS : "";
-        return new CardListPage(page, hasNext, page > 1, items, msg);
+        return new CardListPage(page, slice.hasNext(), page > 1, items, msg);
     }
 
     @Transactional(readOnly = true)
@@ -175,10 +173,16 @@ public class CreditCardService {
         }
 
         Card existing = existingOpt.get();
-        String existingDay = existing.getExpirationDate() != null && existing.getExpirationDate().length() >= 10
-                ? existing.getExpirationDate().substring(8, 10)
-                : "01";
-        String newExpiry = String.format("%04d-%02d-%s", req.expiryYear(), req.expiryMonth(), existingDay);
+        int existingDay = 1;
+        if (existing.getExpirationDate() != null && existing.getExpirationDate().length() >= 10) {
+            String dayStr = existing.getExpirationDate().substring(8, 10);
+            if (isAllDigits(dayStr)) {
+                existingDay = Math.max(1, Integer.parseInt(dayStr));
+            }
+        }
+        int maxDay = YearMonth.of(req.expiryYear(), req.expiryMonth()).lengthOfMonth();
+        int clampedDay = Math.min(existingDay, maxDay);
+        String newExpiry = String.format(Locale.ROOT, "%04d-%02d-%02d", req.expiryYear(), req.expiryMonth(), clampedDay);
 
         boolean changed = !newName.equalsIgnoreCase(existing.getEmbossedName())
                 || !newStatus.equalsIgnoreCase(existing.getActiveStatus())

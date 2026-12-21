@@ -7,6 +7,7 @@ import com.carddemo.repository.AccountRepository;
 import com.carddemo.repository.CardXrefRepository;
 import com.carddemo.repository.TransactionRepository;
 import com.carddemo.util.CeedaysDateValidator;
+import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -83,17 +85,22 @@ public class TransactionService {
             Transaction paymentTransaction) {
     }
 
+    private static final long TRAN_ID_ADVISORY_LOCK_KEY = 728_391_045L;
+
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
     private final CardXrefRepository cardXrefRepository;
+    private final EntityManager entityManager;
 
     public TransactionService(
             TransactionRepository transactionRepository,
             AccountRepository accountRepository,
-            CardXrefRepository cardXrefRepository) {
+            CardXrefRepository cardXrefRepository,
+            EntityManager entityManager) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
         this.cardXrefRepository = cardXrefRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -123,18 +130,29 @@ public class TransactionService {
         }
 
         String resolvedCardNum;
-        if (req.cardNum() != null && !req.cardNum().isBlank()) {
+        boolean hasAcct = req.acctId() != null && req.acctId() > 0;
+        boolean hasCard = req.cardNum() != null && !req.cardNum().isBlank();
+        if (hasAcct && hasCard) {
             Optional<CardXref> xref = cardXrefRepository.findById(req.cardNum().trim());
             if (xref.isEmpty()) {
                 return TransactionResult.error(404, MSG_CARD_NOT_FOUND);
             }
+            if (!req.acctId().equals(xref.get().getAcctId())) {
+                return TransactionResult.error(400, "Account ID and Card Number do not match.");
+            }
             resolvedCardNum = xref.get().getCardNum();
-        } else if (req.acctId() != null && req.acctId() > 0) {
+        } else if (hasAcct) {
             List<CardXref> xrefs = cardXrefRepository.findByAcctId(req.acctId());
             if (xrefs.isEmpty()) {
                 return TransactionResult.error(404, MSG_ACCT_NOT_FOUND);
             }
             resolvedCardNum = xrefs.get(0).getCardNum();
+        } else if (hasCard) {
+            Optional<CardXref> xref = cardXrefRepository.findById(req.cardNum().trim());
+            if (xref.isEmpty()) {
+                return TransactionResult.error(404, MSG_CARD_NOT_FOUND);
+            }
+            resolvedCardNum = xref.get().getCardNum();
         } else {
             return TransactionResult.error(400, MSG_ACCT_OR_CARD_REQUIRED);
         }
@@ -170,11 +188,12 @@ public class TransactionService {
                 req.origDate().trim() + "-00.00.00.000000",
                 req.procDate().trim() + "-00.00.00.000000");
 
-        Transaction saved = transactionRepository.save(tx);
+        entityManager.persist(tx);
+        entityManager.flush();
         return TransactionResult.ok(
                 201,
                 "Transaction added successfully. Your Tran ID is " + nextTranId + ".",
-                saved);
+                tx);
     }
 
     @Transactional
@@ -182,7 +201,9 @@ public class TransactionService {
         if (acctId == null || acctId <= 0) {
             return new BillPayResult(false, 400, "Acct ID can NOT be empty...", null, null, null);
         }
-        Optional<Account> acctOpt = accountRepository.findById(acctId);
+        Optional<Account> acctOpt = confirm
+                ? accountRepository.findByIdForUpdate(acctId)
+                : accountRepository.findById(acctId);
         if (acctOpt.isEmpty()) {
             return new BillPayResult(false, 404, MSG_ACCT_NOT_FOUND, null, null, null);
         }
@@ -218,10 +239,11 @@ public class TransactionService {
                 nowTs,
                 nowTs);
 
-        Transaction savedTx = transactionRepository.save(payment);
+        entityManager.persist(payment);
         BigDecimal newBal = currBal.subtract(currBal);
         account.setCurrBal(newBal);
         accountRepository.save(account);
+        entityManager.flush();
 
         return new BillPayResult(
                 true,
@@ -229,16 +251,19 @@ public class TransactionService {
                 "Payment successful.  Your Transaction ID is " + nextTranId + ".",
                 currBal,
                 newBal,
-                savedTx);
+                payment);
     }
 
     private String nextTransactionId() {
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(:key)")
+                .setParameter("key", TRAN_ID_ADVISORY_LOCK_KEY)
+                .getSingleResult();
         long maxId = transactionRepository.findTopByOrderByTranIdDesc()
                 .map(Transaction::getTranId)
                 .filter(id -> id.chars().allMatch(Character::isDigit))
                 .map(Long::parseLong)
                 .orElse(0L);
-        return String.format("%016d", maxId + 1);
+        return String.format(Locale.ROOT, "%016d", maxId + 1);
     }
 
     private static boolean isBlank(String s) {
