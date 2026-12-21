@@ -111,13 +111,16 @@ public class InterestCalculationBatchService {
                         .multiply(rate)
                         .divide(TWELVE_HUNDRED, 2, RoundingMode.DOWN);
 
-                accountTotalInterest = accountTotalInterest.add(monthlyInt);
                 tranSuffix++;
                 String tranId = datePrefix + String.format("%08d", tranSuffix);
+                if (transactionRepository.existsById(tranId)) {
+                    continue;
+                }
+                accountTotalInterest = accountTotalInterest.add(monthlyInt);
                 Transaction interestTx = new Transaction(
                         tranId,
                         "01",
-                        1005,
+                        5,
                         "System",
                         "Int. for a/c " + String.format("%011d", acctId),
                         monthlyInt,
