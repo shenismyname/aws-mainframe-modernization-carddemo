@@ -123,18 +123,29 @@ public class TransactionService {
         }
 
         String resolvedCardNum;
-        if (req.cardNum() != null && !req.cardNum().isBlank()) {
+        boolean hasAcct = req.acctId() != null && req.acctId() > 0;
+        boolean hasCard = req.cardNum() != null && !req.cardNum().isBlank();
+        if (hasAcct && hasCard) {
             Optional<CardXref> xref = cardXrefRepository.findById(req.cardNum().trim());
             if (xref.isEmpty()) {
                 return TransactionResult.error(404, MSG_CARD_NOT_FOUND);
             }
+            if (!req.acctId().equals(xref.get().getAcctId())) {
+                return TransactionResult.error(400, "Account ID and Card Number do not match.");
+            }
             resolvedCardNum = xref.get().getCardNum();
-        } else if (req.acctId() != null && req.acctId() > 0) {
+        } else if (hasAcct) {
             List<CardXref> xrefs = cardXrefRepository.findByAcctId(req.acctId());
             if (xrefs.isEmpty()) {
                 return TransactionResult.error(404, MSG_ACCT_NOT_FOUND);
             }
             resolvedCardNum = xrefs.get(0).getCardNum();
+        } else if (hasCard) {
+            Optional<CardXref> xref = cardXrefRepository.findById(req.cardNum().trim());
+            if (xref.isEmpty()) {
+                return TransactionResult.error(404, MSG_CARD_NOT_FOUND);
+            }
+            resolvedCardNum = xref.get().getCardNum();
         } else {
             return TransactionResult.error(400, MSG_ACCT_OR_CARD_REQUIRED);
         }
