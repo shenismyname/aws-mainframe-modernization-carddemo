@@ -118,7 +118,7 @@ public class AccountCustomerService {
         if (acctId == null || acctId <= 0) {
             return UpdateResult.error(400, MSG_INVALID_ACCT_ID);
         }
-        Optional<Account> accountOpt = accountRepository.findById(acctId);
+        Optional<Account> accountOpt = accountRepository.findByIdForUpdate(acctId);
         if (accountOpt.isEmpty()) {
             return UpdateResult.error(404, MSG_ACCT_NOT_FOUND);
         }
@@ -126,7 +126,7 @@ public class AccountCustomerService {
         if (xrefs.isEmpty()) {
             return UpdateResult.error(404, MSG_CUST_NOT_FOUND);
         }
-        Optional<Customer> customerOpt = customerRepository.findById(xrefs.get(0).getCustId());
+        Optional<Customer> customerOpt = customerRepository.findByIdForUpdate(xrefs.get(0).getCustId());
         if (customerOpt.isEmpty()) {
             return UpdateResult.error(404, MSG_CUST_NOT_FOUND);
         }
