@@ -1,6 +1,7 @@
 package com.carddemo.util;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 /**
  * Reusable date edit logic from {@code app/cpy/CSUTLDPY.cpy} and
@@ -85,10 +86,11 @@ public final class CardDemoDateEdits {
         }
 
         // EDIT-DATE-LE (CALL 'CSUTLDTC')
-        String ccyymmdd = String.format("%04d%02d%02d", year, month, day);
+        String ccyymmdd = String.format(Locale.ROOT, "%04d%02d%02d", year, month, day);
         DateValidationResult leResult = CeedaysDateValidator.validate(ccyymmdd, "YYYYMMDD");
         if (!leResult.isValid()) {
-            return EditResult.error(String.format("%s validation error Sev code: %04d Message code: %04d",
+            return EditResult.error(String.format(Locale.ROOT,
+                    "%s validation error Sev code: %04d Message code: %04d",
                     name, leResult.severity(), leResult.messageCode()));
         }
 
