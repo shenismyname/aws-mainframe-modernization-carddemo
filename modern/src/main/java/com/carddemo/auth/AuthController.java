@@ -31,10 +31,15 @@ public class AuthController {
                 request == null ? null : request.userId(),
                 request == null ? null : request.password());
         if (!result.authenticated()) {
-            HttpStatus status = SignonService.MSG_ENTER_USER_ID.equals(result.message())
-                    || SignonService.MSG_ENTER_PASSWORD.equals(result.message())
-                    ? HttpStatus.BAD_REQUEST
-                    : HttpStatus.UNAUTHORIZED;
+            HttpStatus status;
+            if (SignonService.MSG_ENTER_USER_ID.equals(result.message())
+                    || SignonService.MSG_ENTER_PASSWORD.equals(result.message())) {
+                status = HttpStatus.BAD_REQUEST;
+            } else if (SignonService.MSG_TOO_MANY_ATTEMPTS.equals(result.message())) {
+                status = HttpStatus.TOO_MANY_REQUESTS;
+            } else {
+                status = HttpStatus.UNAUTHORIZED;
+            }
             return ResponseEntity.status(status).body(result);
         }
         return ResponseEntity.ok(result);

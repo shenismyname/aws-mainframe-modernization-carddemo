@@ -114,6 +114,10 @@ public class MenuService {
                 return null;
             }
         }
-        return Integer.parseInt(trimmed);
+        try {
+            return Integer.parseInt(trimmed);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }
