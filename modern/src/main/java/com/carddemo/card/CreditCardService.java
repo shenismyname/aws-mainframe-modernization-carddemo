@@ -45,7 +45,6 @@ public class CreditCardService {
     public record CardView(
             String cardNum,
             Long acctId,
-            Integer cvvCd,
             String embossedName,
             String expirationDate,
             String activeStatus) {
@@ -54,7 +53,6 @@ public class CreditCardService {
             return new CardView(
                     card.getCardNum(),
                     card.getAcctId(),
-                    card.getCvvCd(),
                     card.getEmbossedName(),
                     card.getExpirationDate(),
                     card.getActiveStatus());
