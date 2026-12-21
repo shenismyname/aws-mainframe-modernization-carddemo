@@ -1,0 +1,49 @@
+package com.carddemo.auth;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    public static final String SESSION_HEADER = "X-CardDemo-Session";
+
+    public record SignonRequest(String userId, String password) {
+    }
+
+    private final SignonService signonService;
+
+    public AuthController(SignonService signonService) {
+        this.signonService = signonService;
+    }
+
+    @PostMapping("/signon")
+    public ResponseEntity<SignonService.SignonResult> signon(@RequestBody SignonRequest request) {
+        SignonService.SignonResult result = signonService.signon(
+                request == null ? null : request.userId(),
+                request == null ? null : request.password());
+        if (!result.authenticated()) {
+            HttpStatus status = SignonService.MSG_ENTER_USER_ID.equals(result.message())
+                    || SignonService.MSG_ENTER_PASSWORD.equals(result.message())
+                    ? HttpStatus.BAD_REQUEST
+                    : HttpStatus.UNAUTHORIZED;
+            return ResponseEntity.status(status).body(result);
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/signoff")
+    public ResponseEntity<Map<String, String>> signoff(
+            @RequestHeader(name = SESSION_HEADER, required = false) String token) {
+        String message = signonService.signoff(token);
+        return ResponseEntity.ok(Map.of("message", message));
+    }
+}
