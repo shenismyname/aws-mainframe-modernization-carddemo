@@ -1,5 +1,6 @@
 package com.carddemo.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,10 +27,14 @@ public class AuthController {
     }
 
     @PostMapping("/signon")
-    public ResponseEntity<SignonService.SignonResult> signon(@RequestBody SignonRequest request) {
+    public ResponseEntity<SignonService.SignonResult> signon(
+            @RequestBody SignonRequest request,
+            HttpServletRequest servletRequest) {
+        String clientKey = servletRequest == null ? "unknown" : servletRequest.getRemoteAddr();
         SignonService.SignonResult result = signonService.signon(
                 request == null ? null : request.userId(),
-                request == null ? null : request.password());
+                request == null ? null : request.password(),
+                clientKey);
         if (!result.authenticated()) {
             HttpStatus status;
             if (SignonService.MSG_ENTER_USER_ID.equals(result.message())
