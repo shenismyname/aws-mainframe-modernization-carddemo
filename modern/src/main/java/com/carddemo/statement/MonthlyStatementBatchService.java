@@ -128,16 +128,22 @@ public class MonthlyStatementBatchService {
         sb.append("********************************************************************************\n");
         sb.append(String.format("Bank of CardDemo - Statement for Card: %s%n", cardNum));
         sb.append(String.format("%s%n", fullName));
-        sb.append(String.format("%s %s %s %s%n",
-                cust.getAddrLine1().trim(), cust.getAddrLine3().trim(),
-                cust.getAddrStateCd().trim(), cust.getAddrZip().trim()));
+        String addrLine2 = cust.getAddrLine2() == null ? "" : cust.getAddrLine2().trim();
+        String addrCountry = cust.getAddrCountryCd() == null ? "" : cust.getAddrCountryCd().trim();
+        sb.append(String.format("%s%s %s %s %s%s%n",
+                cust.getAddrLine1().trim(),
+                addrLine2.isEmpty() ? "" : " " + addrLine2,
+                cust.getAddrLine3().trim(),
+                cust.getAddrStateCd().trim(),
+                cust.getAddrZip().trim(),
+                addrCountry.isEmpty() ? "" : " " + addrCountry));
         sb.append("--------------------------------- Basic Details --------------------------------\n");
         sb.append(String.format("Account ID         : %011d%n", acct.getAcctId()));
         sb.append(String.format("Current Balance    : %12.2f%n", acct.getCurrBal()));
         sb.append(String.format("FICO Score         : %d%n", cust.getFicoCreditScore()));
         sb.append("------------------------------ TRANSACTION SUMMARY -----------------------------\n");
         for (Transaction tx : txs) {
-            sb.append(String.format("%-16s %-45s %12.2f%n",
+            sb.append(String.format("%-16.16s %-45.45s %12.2f%n",
                     tx.getTranId(), tx.getDescription().trim(), tx.getAmount()));
         }
         sb.append(String.format("Total EXP: %12.2f%n", totalExp));
@@ -155,11 +161,17 @@ public class MonthlyStatementBatchService {
         StringBuilder sb = new StringBuilder();
         sb.append("<section class=\"statement\" data-account=\"").append(acct.getAcctId()).append("\">\n");
         sb.append("<h2>Bank of CardDemo - Statement (Card ").append(escapeHtml(cardNum)).append(")</h2>\n");
+        String addrLine2 = cust.getAddrLine2() == null ? "" : cust.getAddrLine2().trim();
+        String addrCountry = cust.getAddrCountryCd() == null ? "" : cust.getAddrCountryCd().trim();
         sb.append("<p>").append(escapeHtml(fullName)).append("<br/>")
-                .append(escapeHtml(cust.getAddrLine1().trim())).append(", ")
+                .append(escapeHtml(cust.getAddrLine1().trim()))
+                .append(addrLine2.isEmpty() ? "" : ", " + escapeHtml(addrLine2))
+                .append(", ")
                 .append(escapeHtml(cust.getAddrLine3().trim())).append(" ")
                 .append(escapeHtml(cust.getAddrStateCd().trim())).append(" ")
-                .append(escapeHtml(cust.getAddrZip().trim())).append("</p>\n");
+                .append(escapeHtml(cust.getAddrZip().trim()))
+                .append(addrCountry.isEmpty() ? "" : " " + escapeHtml(addrCountry))
+                .append("</p>\n");
         sb.append("<table><tr><th>Account ID</th><td>").append(String.format("%011d", acct.getAcctId()))
                 .append("</td><th>Current Balance</th><td>").append(String.format("%.2f", acct.getCurrBal()))
                 .append("</td><th>FICO</th><td>").append(cust.getFicoCreditScore())
