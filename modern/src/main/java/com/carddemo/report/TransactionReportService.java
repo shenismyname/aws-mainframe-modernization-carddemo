@@ -114,20 +114,22 @@ public class TransactionReportService {
                 resolvedEnd = LocalDate.of(today.getYear(), 12, 31).toString();
             }
             case CUSTOM -> {
-                if (req.startDate() == null || !CeedaysDateValidator.validate(req.startDate(), "YYYY-MM-DD").isValid()) {
+                String trimmedStart = req.startDate() == null ? null : req.startDate().trim();
+                String trimmedEnd = req.endDate() == null ? null : req.endDate().trim();
+                if (trimmedStart == null || !CeedaysDateValidator.validate(trimmedStart, "YYYY-MM-DD").isValid()) {
                     return new TransactionReportResult(
                             false, 400, MSG_INVALID_START_DATE, null, null, List.of(), BigDecimal.ZERO, List.of());
                 }
-                if (req.endDate() == null || !CeedaysDateValidator.validate(req.endDate(), "YYYY-MM-DD").isValid()) {
+                if (trimmedEnd == null || !CeedaysDateValidator.validate(trimmedEnd, "YYYY-MM-DD").isValid()) {
                     return new TransactionReportResult(
                             false, 400, MSG_INVALID_END_DATE, null, null, List.of(), BigDecimal.ZERO, List.of());
                 }
-                if (req.endDate().compareTo(req.startDate()) < 0) {
+                if (trimmedEnd.compareTo(trimmedStart) < 0) {
                     return new TransactionReportResult(
                             false, 400, MSG_END_BEFORE_START, null, null, List.of(), BigDecimal.ZERO, List.of());
                 }
-                resolvedStart = req.startDate();
-                resolvedEnd = req.endDate();
+                resolvedStart = trimmedStart;
+                resolvedEnd = trimmedEnd;
             }
             default -> throw new IllegalStateException("Unexpected report type: " + req.reportType());
         }
@@ -149,17 +151,22 @@ public class TransactionReportService {
         Map<TransactionCategoryId, String> catDescById = transactionCategoryRepository.findAll().stream()
                 .collect(Collectors.toMap(TransactionCategory::getId, TransactionCategory::getCatDesc, (a, b) -> a));
 
+        String cleanStart = startDate.trim();
+        String cleanEnd = endDate.trim();
         List<Transaction> matching = transactionRepository.findAll().stream()
                 .filter(tx -> {
                     String procDate = tx.getProcTs() != null && tx.getProcTs().length() >= 10
                             ? tx.getProcTs().substring(0, 10)
                             : "";
-                    return procDate.compareTo(startDate) >= 0 && procDate.compareTo(endDate) <= 0;
+                    return procDate.compareTo(cleanStart) >= 0 && procDate.compareTo(cleanEnd) <= 0;
                 })
-                .sorted(Comparator.comparing(Transaction::getCardNum).thenComparing(Transaction::getTranId))
+                .sorted(Comparator.comparing((Transaction tx) -> {
+                    CardXref x = xrefByCard.get(tx.getCardNum());
+                    return x != null ? x.getAcctId() : 0L;
+                }).thenComparing(Transaction::getCardNum).thenComparing(Transaction::getTranId))
                 .toList();
 
-        Map<String, List<ReportTransactionLine>> byCard = new LinkedHashMap<>();
+        Map<Long, List<ReportTransactionLine>> byAccount = new LinkedHashMap<>();
         for (Transaction tx : matching) {
             CardXref xref = xrefByCard.get(tx.getCardNum());
             Long acctId = xref != null ? xref.getAcctId() : 0L;
@@ -168,7 +175,7 @@ public class TransactionReportService {
                     new TransactionCategoryId(tx.getTypeCd(), tx.getCatCd()), "");
             String procDate = tx.getProcTs().substring(0, 10);
 
-            byCard.computeIfAbsent(tx.getCardNum(), k -> new ArrayList<>())
+            byAccount.computeIfAbsent(acctId, k -> new ArrayList<>())
                     .add(new ReportTransactionLine(
                             tx.getTranId(), acctId, tx.getCardNum(), tx.getTypeCd(), typeDesc,
                             tx.getCatCd(), catDesc, tx.getSource(), tx.getAmount(), procDate));
@@ -176,17 +183,17 @@ public class TransactionReportService {
 
         List<AccountReportGroup> groups = new ArrayList<>();
         List<String> lines = new ArrayList<>();
-        lines.add(String.format("DALYREPT  TRANSACTION DETAIL REPORT   %s TO %s", startDate, endDate));
+        lines.add(String.format("DALYREPT  TRANSACTION DETAIL REPORT   %s TO %s", cleanStart, cleanEnd));
         BigDecimal grandTotal = BigDecimal.ZERO;
 
-        for (Map.Entry<String, List<ReportTransactionLine>> entry : byCard.entrySet()) {
+        for (Map.Entry<Long, List<ReportTransactionLine>> entry : byAccount.entrySet()) {
+            Long acctId = entry.getKey();
             List<ReportTransactionLine> txLines = entry.getValue();
-            Long acctId = txLines.get(0).acctId();
             BigDecimal acctTotal = txLines.stream()
                     .map(ReportTransactionLine::amount)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             grandTotal = grandTotal.add(acctTotal);
-            groups.add(new AccountReportGroup(acctId, entry.getKey(), txLines, acctTotal));
+            groups.add(new AccountReportGroup(acctId, txLines.get(0).cardNum(), txLines, acctTotal));
 
             for (ReportTransactionLine l : txLines) {
                 lines.add(String.format("%-16s %011d %-2s %-15s %04d %-20s %-10s %12.2f",
