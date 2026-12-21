@@ -126,7 +126,6 @@ public class BranchMigrationService {
                 customers.size(), accounts.size(), xrefs.size(), transactions.size(), cards.size(), records);
     }
 
-    @Transactional
     public ImportSummary importBranch(List<ExportRecord> records) {
         int customers = 0;
         int accounts = 0;
@@ -139,23 +138,28 @@ public class BranchMigrationService {
             try {
                 switch (rec.recordType()) {
                     case TYPE_CUSTOMER -> {
-                        customerRepository.save(CoreCopybookCodecs.CUSTOMER.parse(rec.payload()));
+                        requireLength(rec, CoreCopybookCodecs.CUSTOMER.recordLength());
+                        customerRepository.saveAndFlush(CoreCopybookCodecs.CUSTOMER.parse(rec.payload()));
                         customers++;
                     }
                     case TYPE_ACCOUNT -> {
-                        accountRepository.save(CoreCopybookCodecs.ACCOUNT.parse(rec.payload()));
+                        requireLength(rec, CoreCopybookCodecs.ACCOUNT.recordLength());
+                        accountRepository.saveAndFlush(CoreCopybookCodecs.ACCOUNT.parse(rec.payload()));
                         accounts++;
                     }
                     case TYPE_XREF -> {
-                        cardXrefRepository.save(CoreCopybookCodecs.CARD_XREF.parse(rec.payload()));
+                        requireLength(rec, CoreCopybookCodecs.CARD_XREF.recordLength());
+                        cardXrefRepository.saveAndFlush(CoreCopybookCodecs.CARD_XREF.parse(rec.payload()));
                         xrefs++;
                     }
                     case TYPE_TRANSACTION -> {
-                        transactionRepository.save(CoreCopybookCodecs.TRANSACTION.parse(rec.payload()));
+                        requireLength(rec, CoreCopybookCodecs.TRANSACTION.recordLength());
+                        transactionRepository.saveAndFlush(CoreCopybookCodecs.TRANSACTION.parse(rec.payload()));
                         transactions++;
                     }
                     case TYPE_CARD -> {
-                        cardRepository.save(CoreCopybookCodecs.CARD.parse(rec.payload()));
+                        requireLength(rec, CoreCopybookCodecs.CARD.recordLength());
+                        cardRepository.saveAndFlush(CoreCopybookCodecs.CARD.parse(rec.payload()));
                         cards++;
                     }
                     default -> errors.add("Unknown export record type '" + rec.recordType()
@@ -168,5 +172,13 @@ public class BranchMigrationService {
         }
 
         return new ImportSummary(customers, accounts, xrefs, transactions, cards, errors.size(), errors);
+    }
+
+    private static void requireLength(ExportRecord rec, int expectedLen) {
+        if (rec.payload() == null || rec.payload().length() < expectedLen) {
+            int actual = rec.payload() == null ? 0 : rec.payload().length();
+            throw new IllegalArgumentException(
+                    "Truncated payload: expected at least " + expectedLen + " chars, got " + actual);
+        }
     }
 }
