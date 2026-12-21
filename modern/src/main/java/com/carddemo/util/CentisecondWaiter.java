@@ -30,10 +30,14 @@ public final class CentisecondWaiter {
      * and waits for the specified number of centiseconds.
      */
     public Duration waitFromParm(String parmValue) throws InterruptedException {
-        if (parmValue == null || parmValue.trim().isEmpty()) {
+        if (parmValue == null) {
             throw new IllegalArgumentException("COBSWAIT parameter must not be blank");
         }
-        long centiseconds = Long.parseLong(parmValue.trim());
+        String field = parmValue.length() > 8 ? parmValue.substring(0, 8) : parmValue;
+        if (field.trim().isEmpty()) {
+            throw new IllegalArgumentException("COBSWAIT parameter must not be blank");
+        }
+        long centiseconds = Long.parseLong(field.trim());
         return waitCentiseconds(centiseconds);
     }
 
