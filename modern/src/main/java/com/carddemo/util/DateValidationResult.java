@@ -27,14 +27,21 @@ public record DateValidationResult(
         sb.append("Mesg Code: ");
         sb.append(FixedWidthLine.padZeroInt(messageCode, 4));
         sb.append(' ');
-        sb.append(FixedWidthLine.padRight(resultLabel, 15));
+        sb.append(FixedWidthLine.padRight(fit(resultLabel, 15), 15));
         sb.append(' ');
         sb.append("TstDate: ");
-        sb.append(FixedWidthLine.padRight(testDate, 10));
+        sb.append(FixedWidthLine.padRight(fit(testDate, 10), 10));
         sb.append(' ');
         sb.append("Mask used:");
-        sb.append(FixedWidthLine.padRight(maskUsed, 10));
+        sb.append(FixedWidthLine.padRight(fit(maskUsed, 10), 10));
         sb.append("    ");
         return sb.toString();
+    }
+
+    private static String fit(String value, int maxLen) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > maxLen ? value.substring(0, maxLen) : value;
     }
 }
