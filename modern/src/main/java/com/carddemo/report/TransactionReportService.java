@@ -155,9 +155,7 @@ public class TransactionReportService {
         String cleanEnd = endDate.trim();
         List<Transaction> matching = transactionRepository.findAll().stream()
                 .filter(tx -> {
-                    String procDate = tx.getProcTs() != null && tx.getProcTs().length() >= 10
-                            ? tx.getProcTs().substring(0, 10)
-                            : "";
+                    String procDate = extractDate(tx);
                     return procDate.compareTo(cleanStart) >= 0 && procDate.compareTo(cleanEnd) <= 0;
                 })
                 .sorted(Comparator.comparing((Transaction tx) -> {
@@ -173,7 +171,7 @@ public class TransactionReportService {
             String typeDesc = typeDescByCode.getOrDefault(tx.getTypeCd(), "");
             String catDesc = catDescById.getOrDefault(
                     new TransactionCategoryId(tx.getTypeCd(), tx.getCatCd()), "");
-            String procDate = tx.getProcTs().substring(0, 10);
+            String procDate = extractDate(tx);
 
             byAccount.computeIfAbsent(acctId, k -> new ArrayList<>())
                     .add(new ReportTransactionLine(
@@ -206,5 +204,15 @@ public class TransactionReportService {
 
         return new TransactionReportResult(
                 true, 200, "Report submitted for printing...", startDate, endDate, groups, grandTotal, lines);
+    }
+
+    private static String extractDate(Transaction tx) {
+        if (tx.getProcTs() != null && tx.getProcTs().trim().length() >= 10) {
+            return tx.getProcTs().trim().substring(0, 10);
+        }
+        if (tx.getOrigTs() != null && tx.getOrigTs().trim().length() >= 10) {
+            return tx.getOrigTs().trim().substring(0, 10);
+        }
+        return "";
     }
 }
