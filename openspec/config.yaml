@@ -1,0 +1,38 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  CardDemo is a reference mainframe app (COBOL, CICS, JCL, VSAM, DB2, IMS, MQ) used for modernization testing.
+  Only batch COBOL without EXEC CICS/EXEC SQL can be verified locally (GnuCOBOL syntax check, -I app/cpy -I app/cpy-bms -std=ibm).
+  CICS/DB2/IMS/MQ programs, JCL, BMS and VSAM changes need a mainframe or AWS Mainframe Modernization runtime; tasks must say how they will be verified.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
